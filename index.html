@@ -118,19 +118,31 @@ const SONGS=[
 ["Psycho","Post Malone","h",2018],["goosebumps","Travis Scott","h",2016],["Low Life","Future","h",2016],["Ransom","Lil Tecca","h",2019],
 ["Suge","DaBaby","h",2019],["HUMBLE.","Kendrick Lamar","h",2017],["God's Plan","Drake","h",2018],["SICKO MODE","Travis Scott","h",2018],
 ["Old Town Road","Lil Nas X","h",2019],["Super Bass","Nicki Minaj","h",2011],["Thrift Shop","Macklemore","h",2012],["Bodak Yellow","Cardi B","h",2017],
-["STAY","The Kid LAROI","n",2022],["Heat Waves","Glass Animals","n",2022],["Glimpse of Us","Joji","n",2022],["Super Gremlin","Kodak Black","n",2022],
-["pushin P","Gunna","n",2022],["Wait For U","Future","n",2022],["Bad Habit","Steve Lacy","n",2022],["Anti-Hero","Taylor Swift","n",2022],
-["Unholy","Sam Smith","n",2022],["Me Porto Bonito","Bad Bunny","n",2022],["Players","Coi Leray","n",2022],["Big Energy","Latto","n",2022],
-["Vegas","Doja Cat","n",2022],["Sunroof","Nicky Youre","n",2022],["Ghost","Justin Bieber","n",2022],["Late Night Talking","Harry Styles","n",2022],
-["abcdefu","GAYLE","n",2022],["Running Up That Hill","Kate Bush","n",2022],["I'm Good (Blue)","David Guetta","n",2022],["Super Freaky Girl","Nicki Minaj","n",2022],
-["Rich Flex","Drake","n",2022],["About Damn Time","Lizzo","n",2022],["Calm Down","Rema","n",2022],["BREAK MY SOUL","Beyonce","n",2022],
-["First Class","Jack Harlow","n",2022],["Jimmy Cooks","Drake","n",2022],["Titi Me Pregunto","Bad Bunny","n",2022],["As It Was","Harry Styles","n",2022]
+["Watermelon Sugar","Harry Styles","q",2020],["Levitating","Dua Lipa","q",2020],["Don't Start Now","Dua Lipa","q",2020],["drivers license","Olivia Rodrigo","q",2021],
+["good 4 u","Olivia Rodrigo","q",2021],["Save Your Tears","The Weeknd","q",2021],["Peaches","Justin Bieber","q",2021],["STAY","The Kid LAROI","q",2021],
+["Easy On Me","Adele","q",2021],["Shivers","Ed Sheeran","q",2021],["Heat Waves","Glass Animals","q",2022],["As It Was","Harry Styles","q",2022],
+["Anti-Hero","Taylor Swift","q",2022],["Unholy","Sam Smith","q",2022],["Bad Habit","Steve Lacy","q",2022],["Running Up That Hill","Kate Bush","q",2022],
+["I'm Good (Blue)","David Guetta","q",2022],["abcdefu","GAYLE","q",2022],["Glimpse of Us","Joji","q",2022],["About Damn Time","Lizzo","q",2022],
+["Calm Down","Rema","q",2022],["Titi Me Pregunto","Bad Bunny","q",2022],["Flowers","Miley Cyrus","q",2023],["Kill Bill","SZA","q",2023],
+["vampire","Olivia Rodrigo","q",2023],["Cruel Summer","Taylor Swift","q",2023],["Dance The Night","Dua Lipa","q",2023],["Espresso","Sabrina Carpenter","q",2024],
+["Please Please Please","Sabrina Carpenter","q",2024],["BIRDS OF A FEATHER","Billie Eilish","q",2024],["Good Luck, Babe!","Chappell Roan","q",2024],["APT.","ROSE","q",2024],
+["Die With A Smile","Lady Gaga","q",2024],["Beautiful Things","Benson Boone","q",2024],["Lose Control","Teddy Swims","q",2024],["Abracadabra","Lady Gaga","q",2025],
+["Manchild","Sabrina Carpenter","q",2025],["Ordinary","Alex Warren","q",2025],["Golden","HUNTR/X","q",2025],["The Fate of Ophelia","Taylor Swift","q",2025],
+["The Box","Roddy Ricch","r",2020],["ROCKSTAR","DaBaby","r",2020],["Savage","Megan Thee Stallion","r",2020],["WAP","Cardi B","r",2020],
+["Laugh Now Cry Later","Drake","r",2020],["Mood","24kGoldn","r",2020],["What's Next","Drake","r",2021],["INDUSTRY BABY","Lil Nas X","r",2021],
+["MONTERO (Call Me By Your Name)","Lil Nas X","r",2021],["Way 2 Sexy","Drake","r",2021],["pushin P","Gunna","r",2022],["Super Gremlin","Kodak Black","r",2022],
+["Wait For U","Future","r",2022],["Players","Coi Leray","r",2022],["Big Energy","Latto","r",2022],["Super Freaky Girl","Nicki Minaj","r",2022],
+["Rich Flex","Drake","r",2022],["Jimmy Cooks","Drake","r",2022],["First Class","Jack Harlow","r",2022],["Vegas","Doja Cat","r",2022],
+["Creepin'","Metro Boomin","r",2023],["Search & Rescue","Drake","r",2023],["Paint The Town Red","Doja Cat","r",2023],["Princess Diana","Ice Spice","r",2023],
+["FE!N","Travis Scott","r",2023],["Lovin On Me","Jack Harlow","r",2023],["Not Like Us","Kendrick Lamar","r",2024],["Like That","Future","r",2024],
+["CARNIVAL","Kanye West","r",2024],["Million Dollar Baby","Tommy Richman","r",2024],["squabble up","Kendrick Lamar","r",2024],["luther","Kendrick Lamar","r",2025],
+["tv off","Kendrick Lamar","r",2025]
 ];
-const CATS=[["p","2010s pop"],["h","2010s hip hop"],["n","2022"]];
+const CATS=[["p","2010s pop"],["h","2010s hip hop"],["q","2020s pop"],["r","2020s hip hop"]];
 const LENS=[[5,"5 sec"],[10,"10 sec"],[30,"Full 30 sec"]];
 const $=id=>document.getElementById(id);
 const au=$('au');
-let cats=new Set(["p","h","n"]),len=10,queue=[],cur=null,nextReady=null,st={a:0,b:0,log:[]},stopT=null,rounds=0;
+let cats=new Set(["p","h","q","r"]),len=10,queue=[],cur=null,nextReady=null,st={a:0,b:0,log:[]},stopT=null,rounds=0;
 
 const chipRow=(el,items,isOn,onTap)=>{el.innerHTML='';items.forEach(([k,l])=>{const b=document.createElement('button');b.className='chip'+(isOn(k)?' on':'');b.textContent=l;b.onclick=()=>{onTap(k);chipRow(el,items,isOn,onTap)};el.appendChild(b)})};
 chipRow($('cats'),CATS,k=>cats.has(k),k=>{cats.has(k)?cats.delete(k):cats.add(k);if(!cats.size)cats.add(k)});
