@@ -48,6 +48,9 @@ input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink
 .ans .t{font:800 24px Figtree,sans-serif}
 .ans .r{color:var(--muted);font-weight:700}
 .ans .w{margin-top:6px;font-weight:800}
+.rev{background:linear-gradient(90deg,var(--a),var(--b));color:#fff;margin-bottom:12px;min-height:72px;font-size:22px}
+.ask{text-align:center;font-weight:800;margin:0 0 10px}
+.last{text-align:center;color:var(--muted);font-size:14px;min-height:20px;margin:12px 0 0}
 .note{color:var(--muted);font-size:13px;text-align:center;margin-top:14px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -84,15 +87,21 @@ input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink
 
   <div id="guessing">
     <div class="ctrl"><button id="play" disabled>Play</button><button id="replay" disabled>Replay</button></div>
-    <div class="who"><button class="a" id="wa">Me</button><button class="b" id="wb">Her</button></div>
-    <div class="sm"><button id="nobody">Nobody got it</button><button id="undo">Undo</button></div>
+    <button class="big rev" id="revealBtn" disabled>Reveal song</button>
+    <div class="sm"><button id="undo">Undo last point</button><button id="menu2">New game</button></div>
   </div>
 
   <div id="reveal" class="hide">
-    <div class="ans"><div class="t" id="at"></div><div class="r" id="ar"></div><div class="w" id="aw"></div></div>
-    <div class="ctrl"><button id="next">Next song</button><button id="hear">Hear it</button></div>
-    <div class="sm"><button id="undo2">Undo</button><button id="menu2">New game</button></div>
+    <div class="ans"><div class="t" id="at"></div><div class="r" id="ar"></div></div>
+    <p class="ask">Who got it first?</p>
+    <div class="who"><button class="a" id="wa">Me</button><button class="b" id="wb">Her</button></div>
+    <div class="sm"><button id="nobody">Nobody got it</button><button id="hear">Hear more</button></div>
   </div>
+
+  <div id="errBox" class="hide">
+    <button class="big" id="next">Try again</button>
+  </div>
+  <p class="last" id="last"></p>
 </section>
 
 <audio id="au" preload="auto" playsinline></audio>
@@ -205,7 +214,7 @@ function renderScore(){
   const na=$('na').value.trim()||'Player 1',nb=$('nb').value.trim()||'Player 2';
   $('la').textContent=$('wa').textContent=na;$('lb').textContent=$('wb').textContent=nb;
   $('songNo').textContent='Song '+(rounds+1);
-  $('undo').disabled=$('undo2').disabled=!st.log.length;
+  $('undo').disabled=!st.log.length;
 }
 function stop(){clearTimeout(stopT);au.pause();$('disc').classList.remove('spin')}
 function playClip(full){
@@ -216,42 +225,45 @@ function playClip(full){
   const p=au.play();if(p&&p.catch)p.catch(()=>{$('status').textContent='Tap Play again'});
   $('disc').classList.add('spin');
   $('status').textContent=full?'Playing':'Listening…';
-  if(!full)stopT=setTimeout(()=>{stop();$('status').textContent='Who got it?'},len*1000);
+  if(!full)stopT=setTimeout(()=>{stop();$('status').textContent='Guess, then tap Reveal song'},len*1000);
 }
 au.addEventListener('ended',stop);
 
 async function loadRound(){
-  $('reveal').classList.add('hide');$('guessing').classList.remove('hide');
-  $('disc').innerHTML='';$('play').disabled=$('replay').disabled=true;cur=null;
+  $('reveal').classList.add('hide');$('errBox').classList.add('hide');$('guessing').classList.remove('hide');
+  $('disc').innerHTML='';$('play').disabled=$('replay').disabled=$('revealBtn').disabled=true;cur=null;
   renderScore();
   if(nextReady){cur=nextReady;nextReady=null}else{
     $('status').textContent='Loading song…';
-    try{cur=await prepNext()}catch(e){netFails=0;$('status').textContent="Can't reach the music search. Check your signal, then tap Next song.";$('guessing').classList.add('hide');$('reveal').classList.remove('hide');$('at').textContent='';$('ar').textContent='';$('aw').textContent='';return}
+    try{cur=await prepNext()}catch(e){netFails=0;$('status').textContent="Can't reach the music search. Check your signal, then tap Try again.";$('guessing').classList.add('hide');$('errBox').classList.remove('hide');return}
   }
   if(!cur){$('status').textContent='Out of songs! Final score above.';return}
-  $('play').disabled=$('replay').disabled=false;
+  $('play').disabled=$('replay').disabled=$('revealBtn').disabled=false;
   $('status').textContent='Ready. Tap Play';
   prepNext().then(it=>nextReady=it,()=>{netFails=0});
+}
+function reveal(){
+  if(!cur)return;
+  $('at').textContent=cur.title;
+  $('ar').textContent=cur.artist+' · '+cur.year;
+  if(cur.art){$('disc').innerHTML='<img alt="">';$('disc').firstChild.src=cur.art}
+  $('guessing').classList.add('hide');$('reveal').classList.remove('hide');
+  $('status').textContent='';
 }
 function score(k){
   stop();
   if(k!=='x')st[k]++;
   st.log.push(k);rounds++;
-  $('at').textContent=cur?cur.title:'';
-  $('ar').textContent=cur?cur.artist+' · '+cur.year:'';
-  $('aw').textContent=k==='x'?'Nobody got it':(k==='a'?$('la').textContent:$('lb').textContent)+' got it';
-  if(cur&&cur.art)$('disc').innerHTML='<img alt="">',$('disc').firstChild.src=cur.art;
-  $('guessing').classList.add('hide');$('reveal').classList.remove('hide');
-  $('status').textContent='';
-  renderScore();
+  $('last').textContent=(cur?cur.title+': ':'')+(k==='x'?'nobody got it':(k==='a'?$('la').textContent:$('lb').textContent)+' got it');
+  const ready=!!nextReady;
+  loadRound();
+  if(ready&&cur)playClip(false);
 }
 function undo(){
   const k=st.log.pop();if(!k)return;
   if(k!=='x')st[k]--;
   rounds=Math.max(0,rounds-1);
-  stop();$('disc').innerHTML='';
-  $('reveal').classList.add('hide');$('guessing').classList.remove('hide');
-  $('status').textContent='Score undone. Pick again';
+  $('last').textContent='Undid the last point';
   renderScore();
 }
 
@@ -267,14 +279,10 @@ $('hear').onclick=()=>playClip(true);
 $('wa').onclick=()=>score('a');
 $('wb').onclick=()=>score('b');
 $('nobody').onclick=()=>score('x');
-$('undo').onclick=$('undo2').onclick=undo;
-$('next').onclick=()=>{
-  stop();
-  const ready=!!nextReady;
-  loadRound();
-  if(ready&&cur)playClip(false);
-};
-$('menu').onclick=$('menu2').onclick=()=>{stop();$('game').classList.add('hide');$('setup').classList.remove('hide');$('start').textContent='Restart with new songs';st={a:0,b:0,log:[]};rounds=0};
+$('undo').onclick=undo;
+$('revealBtn').onclick=()=>{stop();reveal()};
+$('next').onclick=()=>{stop();loadRound()};
+$('menu').onclick=$('menu2').onclick=()=>{stop();$('game').classList.add('hide');$('setup').classList.remove('hide');$('start').textContent='Restart with new songs';st={a:0,b:0,log:[]};rounds=0;$('last').textContent=''};
 renderScore();
 }
 </script>
