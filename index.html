@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Name That Song</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101014;--ink:#f3f3f5;--muted:#a3a3ad;--bar:#1d1d25;--a:#ff5a4e;--b:#2f6bff;--ok:#1fbf75}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+body{padding:env(safe-area-inset-top) 14px max(16px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:16px}
+button:disabled{opacity:.4}
+h1{font:800 26px Figtree,sans-serif;margin:18px 0 4px}
+.sub{color:var(--muted);margin:0 0 16px}
+.hide{display:none!important}
+.card{background:var(--bar);border-radius:18px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--muted);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#2a2a34;padding:12px 16px;min-height:46px;font-weight:700}
+.chip.on{background:var(--ink);color:var(--bg)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink);border-radius:12px;font:700 16px Figtree,sans-serif;padding:12px;min-height:48px;text-align:center}
+#na{border-color:var(--a)}#nb{border-color:var(--b)}
+.big{width:100%;min-height:64px;font-size:20px;font-weight:800;background:var(--ink);color:var(--bg)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 2px 10px;color:var(--muted);font-weight:700}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.sc{border-radius:18px;padding:10px;text-align:center;color:#fff}
+.sc.a{background:var(--a)}.sc.b{background:var(--b)}
+.sc .n{font:700 15px Figtree,sans-serif;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc .v{font:700 54px/1 Oswald,sans-serif}
+.disc{width:min(62vw,230px);aspect-ratio:1;margin:10px auto 14px;border-radius:50%;background:repeating-radial-gradient(circle,#1a1a1f 0 3px,#24242b 3px 5px);display:grid;place-items:center;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.disc::after{content:"";width:34%;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--b))}
+.disc.spin{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.disc img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.status{text-align:center;font-weight:700;color:var(--muted);min-height:24px;margin-bottom:10px}
+.ctrl{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:12px}
+.ctrl button{min-height:64px;font-size:19px;font-weight:800;background:var(--ink);color:var(--bg)}
+.ctrl button+button{background:#2a2a34;color:var(--ink)}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.who button{min-height:88px;font-size:20px;font-weight:800;color:#fff}
+.who .a{background:var(--a)}.who .b{background:var(--b)}
+.sm{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sm button{min-height:52px;background:var(--bar);font-weight:700}
+.ans{text-align:center;margin-bottom:12px}
+.ans .t{font:800 24px Figtree,sans-serif}
+.ans .r{color:var(--muted);font-weight:700}
+.ans .w{margin-top:6px;font-weight:800}
+.note{color:var(--muted);font-size:13px;text-align:center;margin-top:14px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<section id="setup">
+  <h1>Name That Song</h1>
+  <p class="sub">The song plays with the title hidden. Whoever names it first gets the point.</p>
+  <div class="card">
+    <h2>Songs from</h2>
+    <div class="chips" id="cats"></div>
+  </div>
+  <div class="card">
+    <h2>Clip length</h2>
+    <div class="chips" id="lens"></div>
+  </div>
+  <div class="card">
+    <h2>Players</h2>
+    <div class="row"><input id="na" maxlength="14" value="Me"><input id="nb" maxlength="14" value="Her"></div>
+  </div>
+  <button class="big" id="start">Start game</button>
+  <p class="note">Song clips are 30-second previews from Apple's public music search. You need internet for them to play.</p>
+</section>
+
+<section id="game" class="hide">
+  <div class="top"><span id="songNo">Song 1</span><button id="menu" style="background:none;color:var(--muted);font-weight:700;padding:8px">New game</button></div>
+  <div class="scores">
+    <div class="sc a"><div class="n" id="la">Me</div><div class="v" id="sa">0</div></div>
+    <div class="sc b"><div class="n" id="lb">Her</div><div class="v" id="sb">0</div></div>
+  </div>
+  <div class="disc" id="disc"></div>
+  <div class="status" id="status">Loading songs…</div>
+
+  <div id="guessing">
+    <div class="ctrl"><button id="play" disabled>Play</button><button id="replay" disabled>Replay</button></div>
+    <div class="who"><button class="a" id="wa">Me</button><button class="b" id="wb">Her</button></div>
+    <div class="sm"><button id="nobody">Nobody got it</button><button id="undo">Undo</button></div>
+  </div>
+
+  <div id="reveal" class="hide">
+    <div class="ans"><div class="t" id="at"></div><div class="r" id="ar"></div><div class="w" id="aw"></div></div>
+    <div class="ctrl"><button id="next">Next song</button><button id="hear">Hear it</button></div>
+    <div class="sm"><button id="undo2">Undo</button><button id="menu2">New game</button></div>
+  </div>
+</section>
+
+<audio id="au" preload="auto" playsinline></audio>
+
+<script>
+{
+// [title, artist, category, year]  (titles stay hidden until a round ends)
+const SONGS=[
+["Dynamite","Taio Cruz","p",2010],["Just the Way You Are","Bruno Mars","p",2010],["Grenade","Bruno Mars","p",2010],["Moves Like Jagger","Maroon 5","p",2011],
+["Payphone","Maroon 5","p",2012],["Starships","Nicki Minaj","p",2012],["Wide Awake","Katy Perry","p",2012],["Locked Out of Heaven","Bruno Mars","p",2012],
+["We Are Never Ever Getting Back Together","Taylor Swift","p",2012],["Diamonds","Rihanna","p",2012],["Roar","Katy Perry","p",2013],["Wrecking Ball","Miley Cyrus","p",2013],
+["Timber","Pitbull","p",2013],["Dark Horse","Katy Perry","p",2013],["Problem","Ariana Grande","p",2014],["All About That Bass","Meghan Trainor","p",2014],
+["Stay With Me","Sam Smith","p",2014],["Rather Be","Clean Bandit","p",2014],["Thinking Out Loud","Ed Sheeran","p",2014],["Shut Up and Dance","Walk the Moon","p",2014],
+["Hello","Adele","p",2015],["Love Yourself","Justin Bieber","p",2015],["Cheap Thrills","Sia","p",2016],["Cake by the Ocean","DNCE","p",2016],
+["Stitches","Shawn Mendes","p",2015],["Havana","Camila Cabello","p",2017],["New Rules","Dua Lipa","p",2017],["Perfect","Ed Sheeran","p",2017],
+["thank u, next","Ariana Grande","p",2018],["Shallow","Lady Gaga","p",2018],["Blinding Lights","The Weeknd","p",2019],["Truth Hurts","Lizzo","p",2019],
+["Call Me Maybe","Carly Rae Jepsen","p",2012],["Uptown Funk","Mark Ronson","p",2014],["Shape of You","Ed Sheeran","p",2017],["bad guy","Billie Eilish","p",2019],
+["Black and Yellow","Wiz Khalifa","h",2010],["Airplanes","B.o.B","h",2010],["No Hands","Waka Flocka Flame","h",2010],["Look at Me Now","Chris Brown","h",2011],
+["The Motto","Drake","h",2011],["Mercy","Kanye West","h",2012],["Can't Hold Us","Macklemore","h",2013],["Turn Down for What","DJ Snake","h",2013],
+["Fancy","Iggy Azalea","h",2014],["Anaconda","Nicki Minaj","h",2014],["679","Fetty Wap","h",2015],["Panda","Desiigner","h",2016],
+["Jumpman","Drake","h",2015],["Broccoli","D.R.A.M.","h",2016],["XO Tour Llif3","Lil Uzi Vert","h",2017],["Congratulations","Post Malone","h",2016],
+["Gucci Gang","Lil Pump","h",2017],["I Like It","Cardi B","h",2018],["In My Feelings","Drake","h",2018],["Mo Bamba","Sheck Wes","h",2018],
+["Psycho","Post Malone","h",2018],["goosebumps","Travis Scott","h",2016],["Low Life","Future","h",2016],["Ransom","Lil Tecca","h",2019],
+["Suge","DaBaby","h",2019],["HUMBLE.","Kendrick Lamar","h",2017],["God's Plan","Drake","h",2018],["SICKO MODE","Travis Scott","h",2018],
+["Old Town Road","Lil Nas X","h",2019],["Super Bass","Nicki Minaj","h",2011],["Thrift Shop","Macklemore","h",2012],["Bodak Yellow","Cardi B","h",2017],
+["STAY","The Kid LAROI","n",2022],["Heat Waves","Glass Animals","n",2022],["Glimpse of Us","Joji","n",2022],["Super Gremlin","Kodak Black","n",2022],
+["pushin P","Gunna","n",2022],["Wait For U","Future","n",2022],["Bad Habit","Steve Lacy","n",2022],["Anti-Hero","Taylor Swift","n",2022],
+["Unholy","Sam Smith","n",2022],["Me Porto Bonito","Bad Bunny","n",2022],["Players","Coi Leray","n",2022],["Big Energy","Latto","n",2022],
+["Vegas","Doja Cat","n",2022],["Sunroof","Nicky Youre","n",2022],["Ghost","Justin Bieber","n",2022],["Late Night Talking","Harry Styles","n",2022],
+["abcdefu","GAYLE","n",2022],["Running Up That Hill","Kate Bush","n",2022],["I'm Good (Blue)","David Guetta","n",2022],["Super Freaky Girl","Nicki Minaj","n",2022],
+["Rich Flex","Drake","n",2022],["About Damn Time","Lizzo","n",2022],["Calm Down","Rema","n",2022],["BREAK MY SOUL","Beyonce","n",2022],
+["First Class","Jack Harlow","n",2022],["Jimmy Cooks","Drake","n",2022],["Titi Me Pregunto","Bad Bunny","n",2022],["As It Was","Harry Styles","n",2022]
+];
+const CATS=[["p","2010s pop"],["h","2010s hip hop"],["n","2022"]];
+const LENS=[[5,"5 sec"],[10,"10 sec"],[30,"Full 30 sec"]];
+const $=id=>document.getElementById(id);
+const au=$('au');
+let cats=new Set(["p","h","n"]),len=10,queue=[],cur=null,nextReady=null,st={a:0,b:0,log:[]},stopT=null,rounds=0;
+
+const chipRow=(el,items,isOn,onTap)=>{el.innerHTML='';items.forEach(([k,l])=>{const b=document.createElement('button');b.className='chip'+(isOn(k)?' on':'');b.textContent=l;b.onclick=()=>{onTap(k);chipRow(el,items,isOn,onTap)};el.appendChild(b)})};
+chipRow($('cats'),CATS,k=>cats.has(k),k=>{cats.has(k)?cats.delete(k):cats.add(k);if(!cats.size)cats.add(k)});
+chipRow($('lens'),LENS,k=>k===len,k=>len=k);
+
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+async function resolve(s){
+  const [title,artist]=s;
+  const u='https://itunes.apple.com/search?media=music&entity=song&limit=15&country=US&term='+encodeURIComponent(title+' '+artist);
+  const r=await fetch(u);const j=await r.json();
+  const nt=norm(title).split(' ')[0],na=norm(artist).split(' ')[0];
+  const ok=(j.results||[]).filter(x=>x.previewUrl&&!/karaoke|tribute|instrumental|cover|8-bit|lullaby/i.test(x.artistName+' '+x.trackName+' '+(x.collectionName||'')));
+  const hit=ok.find(x=>norm(x.artistName).includes(na)&&norm(x.trackName).includes(nt))||ok.find(x=>norm(x.artistName).includes(na));
+  if(!hit)throw new Error('no match');
+  return {title,artist:hit.artistName,year:s[3],url:hit.previewUrl,art:(hit.artworkUrl100||'').replace('100x100','400x400')};
+}
+async function prepNext(){
+  while(queue.length){
+    const s=queue.shift();
+    try{const it=await resolve(s);new Audio().src=it.url;return it}catch(e){}
+  }
+  return null;
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function renderScore(){
+  $('sa').textContent=st.a;$('sb').textContent=st.b;
+  const na=$('na').value.trim()||'Player 1',nb=$('nb').value.trim()||'Player 2';
+  $('la').textContent=$('wa').textContent=na;$('lb').textContent=$('wb').textContent=nb;
+  $('songNo').textContent='Song '+(rounds+1);
+  $('undo').disabled=$('undo2').disabled=!st.log.length;
+}
+function stop(){clearTimeout(stopT);au.pause();$('disc').classList.remove('spin')}
+function playClip(full){
+  if(!cur)return;
+  stop();
+  if(au.src!==cur.url)au.src=cur.url;
+  au.currentTime=0;
+  const p=au.play();if(p&&p.catch)p.catch(()=>{$('status').textContent='Tap Play again'});
+  $('disc').classList.add('spin');
+  $('status').textContent=full?'Playing':'Listening…';
+  if(!full)stopT=setTimeout(()=>{stop();$('status').textContent='Who got it?'},len*1000);
+}
+au.addEventListener('ended',stop);
+
+async function loadRound(){
+  $('reveal').classList.add('hide');$('guessing').classList.remove('hide');
+  $('disc').innerHTML='';$('play').disabled=$('replay').disabled=true;cur=null;
+  renderScore();
+  if(nextReady){cur=nextReady;nextReady=null}else{$('status').textContent='Loading song…';cur=await prepNext()}
+  if(!cur){$('status').textContent=queue.length?'Could not load songs. Check your connection.':'Out of songs! Final score above.';return}
+  $('play').disabled=$('replay').disabled=false;
+  $('status').textContent='Ready. Tap Play';
+  prepNext().then(it=>nextReady=it);
+}
+function score(k){
+  stop();
+  if(k!=='x')st[k]++;
+  st.log.push(k);rounds++;
+  $('at').textContent=cur?cur.title:'';
+  $('ar').textContent=cur?cur.artist+' · '+cur.year:'';
+  $('aw').textContent=k==='x'?'Nobody got it':(k==='a'?$('la').textContent:$('lb').textContent)+' got it';
+  if(cur&&cur.art)$('disc').innerHTML='<img alt="">',$('disc').firstChild.src=cur.art;
+  $('guessing').classList.add('hide');$('reveal').classList.remove('hide');
+  $('status').textContent='';
+  renderScore();
+}
+function undo(){
+  const k=st.log.pop();if(!k)return;
+  if(k!=='x')st[k]--;
+  rounds=Math.max(0,rounds-1);
+  stop();$('disc').innerHTML='';
+  $('reveal').classList.add('hide');$('guessing').classList.remove('hide');
+  $('status').textContent='Score undone. Pick again';
+  renderScore();
+}
+
+$('start').onclick=()=>{
+  queue=shuffle(SONGS.filter(s=>cats.has(s[2])));nextReady=null;
+  $('setup').classList.add('hide');$('game').classList.remove('hide');
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
+  loadRound();
+};
+$('play').onclick=()=>playClip(false);
+$('replay').onclick=()=>playClip(false);
+$('hear').onclick=()=>playClip(true);
+$('wa').onclick=()=>score('a');
+$('wb').onclick=()=>score('b');
+$('nobody').onclick=()=>score('x');
+$('undo').onclick=$('undo2').onclick=undo;
+$('next').onclick=()=>{
+  stop();
+  const ready=!!nextReady;
+  loadRound();
+  if(ready&&cur)playClip(false);
+};
+$('menu').onclick=$('menu2').onclick=()=>{stop();$('game').classList.add('hide');$('setup').classList.remove('hide');$('start').textContent='Restart with new songs';st={a:0,b:0,log:[]};rounds=0};
+renderScore();
+}
+</script>
+</body>
+</html>
