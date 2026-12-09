@@ -70,7 +70,7 @@ input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink
     <div class="row"><input id="na" maxlength="14" value="Me"><input id="nb" maxlength="14" value="Her"></div>
   </div>
   <button class="big" id="start">Start game</button>
-  <p class="note">Song clips are 30-second previews from Apple's public music search. You need internet for them to play.</p>
+  <p class="note">Song clips are 30-second previews from Deezer and Apple's public music search. You need internet for them to play.</p>
 </section>
 
 <section id="game" class="hide">
@@ -137,15 +137,33 @@ chipRow($('cats'),CATS,k=>cats.has(k),k=>{cats.has(k)?cats.delete(k):cats.add(k)
 chipRow($('lens'),LENS,k=>k===len,k=>len=k);
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
-async function resolve(s){
-  const [title,artist]=s;
-  const u='https://itunes.apple.com/search?media=music&entity=song&limit=15&country=US&term='+encodeURIComponent(title+' '+artist);
-  const j=await jsonp(u);
+const BAD=/karaoke|tribute|instrumental|cover|8-bit|lullaby|made famous/i;
+function pick(list,title,artist,get){
   const nt=norm(title).split(' ')[0],na=norm(artist).split(' ')[0];
-  const ok=(j.results||[]).filter(x=>x.previewUrl&&!/karaoke|tribute|instrumental|cover|8-bit|lullaby/i.test(x.artistName+' '+x.trackName+' '+(x.collectionName||'')));
-  const hit=ok.find(x=>norm(x.artistName).includes(na)&&norm(x.trackName).includes(nt))||ok.find(x=>norm(x.artistName).includes(na));
-  if(!hit)throw new Error('no match');
-  return {title,artist:hit.artistName,year:s[3],url:hit.previewUrl,art:(hit.artworkUrl100||'').replace('100x100','400x400')};
+  const ok=list.map(get).filter(x=>x.url&&!BAD.test(x.a+' '+x.t+' '+x.c));
+  return ok.find(x=>norm(x.a).includes(na)&&norm(x.t).includes(nt))||ok.find(x=>norm(x.a).includes(na));
+}
+const SOURCES={
+  deezer:async(title,artist)=>{
+    const j=await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q='+encodeURIComponent(title+' '+artist));
+    return pick(j.data||[],title,artist,x=>({url:x.preview,a:(x.artist||{}).name||'',t:x.title||'',c:(x.album||{}).title||'',art:(x.album||{}).cover_big||''}));
+  },
+  itunes:async(title,artist)=>{
+    const j=await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=15&country=US&term='+encodeURIComponent(title+' '+artist));
+    return pick(j.results||[],title,artist,x=>({url:x.previewUrl,a:x.artistName||'',t:x.trackName||'',c:x.collectionName||'',art:(x.artworkUrl100||'').replace('100x100','400x400')}));
+  }
+};
+let order=['deezer','itunes'];
+async function resolve(s){
+  const [title,artist]=s;let net=0;
+  for(const src of order.slice()){
+    try{
+      const hit=await SOURCES[src](title,artist);
+      if(order[0]!==src)order=[src,...order.filter(o=>o!==src)];
+      if(hit)return {title,artist:hit.a,year:s[3],url:hit.url,art:hit.art};
+    }catch(e){net++}
+  }
+  throw new Error(net===order.length?'network':'no match');
 }
 function jsonp(url){
   return new Promise((res,rej)=>{
@@ -196,7 +214,7 @@ async function loadRound(){
   renderScore();
   if(nextReady){cur=nextReady;nextReady=null}else{
     $('status').textContent='Loading song…';
-    try{cur=await prepNext()}catch(e){netFails=0;$('status').textContent="Can't reach Apple's music search. Check your signal, then tap Next song.";$('guessing').classList.add('hide');$('reveal').classList.remove('hide');$('at').textContent='';$('ar').textContent='';$('aw').textContent='';return}
+    try{cur=await prepNext()}catch(e){netFails=0;$('status').textContent="Can't reach the music search. Check your signal, then tap Next song.";$('guessing').classList.add('hide');$('reveal').classList.remove('hide');$('at').textContent='';$('ar').textContent='';$('aw').textContent='';return}
   }
   if(!cur){$('status').textContent='Out of songs! Final score above.';return}
   $('play').disabled=$('replay').disabled=false;
