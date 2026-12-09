@@ -140,17 +140,31 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[
 async function resolve(s){
   const [title,artist]=s;
   const u='https://itunes.apple.com/search?media=music&entity=song&limit=15&country=US&term='+encodeURIComponent(title+' '+artist);
-  const r=await fetch(u);const j=await r.json();
+  const j=await jsonp(u);
   const nt=norm(title).split(' ')[0],na=norm(artist).split(' ')[0];
   const ok=(j.results||[]).filter(x=>x.previewUrl&&!/karaoke|tribute|instrumental|cover|8-bit|lullaby/i.test(x.artistName+' '+x.trackName+' '+(x.collectionName||'')));
   const hit=ok.find(x=>norm(x.artistName).includes(na)&&norm(x.trackName).includes(nt))||ok.find(x=>norm(x.artistName).includes(na));
   if(!hit)throw new Error('no match');
   return {title,artist:hit.artistName,year:s[3],url:hit.previewUrl,art:(hit.artworkUrl100||'').replace('100x100','400x400')};
 }
+function jsonp(url){
+  return new Promise((res,rej)=>{
+    const cb='cb'+Math.random().toString(36).slice(2),s=document.createElement('script');
+    const done=()=>{clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()};
+    const t=setTimeout(()=>{done();rej(new Error('timeout'))},9000);
+    window[cb]=d=>{done();res(d)};
+    s.onerror=()=>{done();rej(new Error('network'))};
+    s.src=url+'&callback='+cb;document.head.appendChild(s);
+  });
+}
+let everOk=false,netFails=0;
 async function prepNext(){
   while(queue.length){
     const s=queue.shift();
-    try{const it=await resolve(s);new Audio().src=it.url;return it}catch(e){}
+    try{const it=await resolve(s);everOk=true;netFails=0;return it}
+    catch(e){
+      if(e.message!=='no match'&&++netFails>=4&&!everOk){queue.unshift(s);throw new Error('offline')}
+    }
   }
   return null;
 }
@@ -180,11 +194,14 @@ async function loadRound(){
   $('reveal').classList.add('hide');$('guessing').classList.remove('hide');
   $('disc').innerHTML='';$('play').disabled=$('replay').disabled=true;cur=null;
   renderScore();
-  if(nextReady){cur=nextReady;nextReady=null}else{$('status').textContent='Loading song…';cur=await prepNext()}
-  if(!cur){$('status').textContent=queue.length?'Could not load songs. Check your connection.':'Out of songs! Final score above.';return}
+  if(nextReady){cur=nextReady;nextReady=null}else{
+    $('status').textContent='Loading song…';
+    try{cur=await prepNext()}catch(e){netFails=0;$('status').textContent="Can't reach Apple's music search. Check your signal, then tap Next song.";$('guessing').classList.add('hide');$('reveal').classList.remove('hide');$('at').textContent='';$('ar').textContent='';$('aw').textContent='';return}
+  }
+  if(!cur){$('status').textContent='Out of songs! Final score above.';return}
   $('play').disabled=$('replay').disabled=false;
   $('status').textContent='Ready. Tap Play';
-  prepNext().then(it=>nextReady=it);
+  prepNext().then(it=>nextReady=it,()=>{netFails=0});
 }
 function score(k){
   stop();
