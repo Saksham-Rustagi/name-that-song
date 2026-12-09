@@ -216,18 +216,31 @@ function renderScore(){
   $('songNo').textContent='Song '+(rounds+1);
   $('undo').disabled=!st.log.length;
 }
-function stop(){clearTimeout(stopT);au.pause();$('disc').classList.remove('spin')}
+let clipEnd=0,mode='idle';
+function setBtns(){
+  $('play').textContent=mode==='playing'?'Pause':mode==='paused'?'Resume':'Play';
+  $('hear').textContent=mode==='playing'?'Pause':mode==='paused'?'Resume':'Hear more';
+}
+function stop(){au.pause();$('disc').classList.remove('spin');mode='idle';setBtns()}
+function pause(){au.pause();$('disc').classList.remove('spin');mode='paused';$('status').textContent='Paused';setBtns()}
+function resume(){
+  const p=au.play();if(p&&p.catch)p.catch(()=>{$('status').textContent='Tap Play again'});
+  $('disc').classList.add('spin');mode='playing';$('status').textContent=clipEnd===Infinity?'Playing':'Listening…';setBtns();
+}
 function playClip(full){
   if(!cur)return;
   stop();
   if(au.src!==cur.url)au.src=cur.url;
-  au.currentTime=0;
-  const p=au.play();if(p&&p.catch)p.catch(()=>{$('status').textContent='Tap Play again'});
-  $('disc').classList.add('spin');
-  $('status').textContent=full?'Playing':'Listening…';
-  if(!full)stopT=setTimeout(()=>{stop();$('status').textContent='Guess, then tap Reveal song'},len*1000);
+  au.currentTime=0;clipEnd=full?Infinity:len;
+  resume();
 }
-au.addEventListener('ended',stop);
+function toggle(full){
+  if(mode==='playing')pause();
+  else if(mode==='paused')resume();
+  else playClip(full);
+}
+au.addEventListener('timeupdate',()=>{if(mode==='playing'&&au.currentTime>=clipEnd){stop();$('status').textContent='Guess, then tap Reveal song'}});
+au.addEventListener('ended',()=>{if(mode==='playing'){stop();$('status').textContent=$('reveal').classList.contains('hide')?'Guess, then tap Reveal song':''}});
 
 async function loadRound(){
   $('reveal').classList.add('hide');$('errBox').classList.add('hide');$('guessing').classList.remove('hide');
@@ -273,9 +286,9 @@ $('start').onclick=()=>{
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
   loadRound();
 };
-$('play').onclick=()=>playClip(false);
+$('play').onclick=()=>toggle(false);
 $('replay').onclick=()=>playClip(false);
-$('hear').onclick=()=>playClip(true);
+$('hear').onclick=()=>{if(mode!=='idle'&&clipEnd!==Infinity){clipEnd=Infinity}toggle(true)};
 $('wa').onclick=()=>score('a');
 $('wb').onclick=()=>score('b');
 $('nobody').onclick=()=>score('x');
