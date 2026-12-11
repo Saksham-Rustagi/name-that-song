@@ -51,6 +51,21 @@ input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink
 .rev{background:linear-gradient(90deg,var(--a),var(--b));color:#fff;margin-bottom:12px;min-height:72px;font-size:22px}
 .ask{text-align:center;font-weight:800;margin:0 0 10px}
 .last{text-align:center;color:var(--muted);font-size:14px;min-height:20px;margin:12px 0 0}
+.big.alt{background:var(--bar);color:var(--ink);margin-top:10px}
+.big.danger{background:#3a1d1d;color:#ff8f86;margin:4px 0 24px}
+.big.danger.arm{background:#d33;color:#fff}
+.link{background:none;color:var(--muted);font-weight:700;padding:8px;min-height:44px}
+.sc .n+.v+.n{font-size:13px;opacity:.85}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px 44px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #2a2a34;font-size:15px}
+.crow:first-child{border-top:0;color:var(--muted);font-size:13px;font-weight:700}
+.crow span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.hr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #2a2a34}
+.hr:first-child{border-top:0}
+.dot{width:10px;height:10px;border-radius:50%;background:#555}
+.dot.a{background:var(--a)}.dot.b{background:var(--b)}
+.hr b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr small{color:var(--muted)}
+.hr .w{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
 .note{color:var(--muted);font-size:13px;text-align:center;margin-top:14px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -73,11 +88,26 @@ input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink
     <div class="row"><input id="na" maxlength="14" value="Me"><input id="nb" maxlength="14" value="Her"></div>
   </div>
   <button class="big" id="start">Start game</button>
+  <button class="big alt" id="histBtn">History and stats</button>
   <p class="note">Song clips are 30-second previews from Deezer and Apple's public music search. You need internet for them to play.</p>
 </section>
 
+<section id="hist" class="hide">
+  <div class="top"><button id="histBack" class="link" style="padding-left:0">Back</button><span></span></div>
+  <h1>History</h1>
+  <div class="scores">
+    <div class="sc a"><div class="n" id="hna">Me</div><div class="v" id="hwa">0</div><div class="n" id="hpa"></div></div>
+    <div class="sc b"><div class="n" id="hnb">Her</div><div class="v" id="hwb">0</div><div class="n" id="hpb"></div></div>
+  </div>
+  <p class="sub" id="hsum"></p>
+  <div class="card"><h2>By group</h2><div id="hcats"></div></div>
+  <div class="card"><h2>Songs nobody got</h2><p class="sub" id="hmissN" style="margin-bottom:10px"></p><button class="big" id="missBtn">Play the missed songs</button></div>
+  <div class="card"><h2>Every round</h2><div id="hlist"></div><button class="big alt" id="moreBtn" style="margin-top:10px">Show more</button></div>
+  <button class="big danger" id="clearBtn">Clear history</button>
+</section>
+
 <section id="game" class="hide">
-  <div class="top"><span id="songNo">Song 1</span><button id="menu" style="background:none;color:var(--muted);font-weight:700;padding:8px">New game</button></div>
+  <div class="top"><span id="songNo">Song 1</span><span><button id="histBtn2" class="link">History</button><button id="menu" class="link">New game</button></span></div>
   <div class="scores">
     <div class="sc a"><div class="n" id="la">Me</div><div class="v" id="sa">0</div></div>
     <div class="sc b"><div class="n" id="lb">Her</div><div class="v" id="sb">0</div></div>
@@ -728,7 +758,7 @@ async function resolve(s){
     try{
       const hit=await SOURCES[src](title,artist);
       if(order[0]!==src)order=[src,...order.filter(o=>o!==src)];
-      if(hit)return {key:s[0]+'|'+s[1],title,artist:hit.a,year:s[3],url:hit.url,art:hit.art};
+      if(hit)return {key:s[0]+'|'+s[1],cat:s[2],title,artist:hit.a,year:s[3],url:hit.url,art:hit.art};
     }catch(e){net++}
   }
   throw new Error(net===order.length?'network':'no match');
@@ -806,6 +836,12 @@ let played=new Set();
 try{played=new Set(JSON.parse(localStorage.getItem('nts.played2')||'[]'))}catch(e){}
 function savePlayed(){try{localStorage.setItem('nts.played2',JSON.stringify([...played]))}catch(e){}}
 function markPlayed(){if(cur){played.add(cur.key);savePlayed()}}
+let hist=[];
+try{hist=JSON.parse(localStorage.getItem('nts.history')||'[]');if(!Array.isArray(hist))hist=[]}catch(e){hist=[]}
+function saveHist(){try{localStorage.setItem('nts.history',JSON.stringify(hist))}catch(e){}}
+function saveNames(){try{localStorage.setItem('nts.names',JSON.stringify([$('na').value,$('nb').value]))}catch(e){}}
+try{const n=JSON.parse(localStorage.getItem('nts.names')||'null');if(n){$('na').value=n[0]||'Me';$('nb').value=n[1]||'Her'}}catch(e){}
+$('na').addEventListener('input',saveNames);$('nb').addEventListener('input',saveNames);
 function reveal(){
   markPlayed();
   if(!cur)return;
@@ -819,6 +855,7 @@ function score(k){
   stop();markPlayed();
   if(k!=='x')st[k]++;
   st.log.push(k);rounds++;
+  if(cur){hist.push({k:cur.key,t:cur.title,a:cur.artist,y:cur.year,c:cur.cat,w:k,d:Date.now()});saveHist()}
   $('last').textContent=(cur?cur.title+': ':'')+(k==='x'?'nobody got it':(k==='a'?$('la').textContent:$('lb').textContent)+' got it');
   const ready=!!nextReady;
   loadRound();
@@ -828,19 +865,54 @@ function undo(){
   const k=st.log.pop();if(!k)return;
   if(k!=='x')st[k]--;
   rounds=Math.max(0,rounds-1);
+  if(hist.length){hist.pop();saveHist()}
   $('last').textContent='Undid the last point';
   renderScore();
 }
 
+function show(id){['setup','game','hist'].forEach(x=>$(x).classList.toggle('hide',x!==id));window.scrollTo(0,0)}
+function beginGame(list){
+  queue=shuffle(list);nextReady=null;st={a:0,b:0,log:[]};rounds=0;$('last').textContent='';
+  show('game');
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
+  loadRound();
+}
 $('start').onclick=()=>{
   const pool=SONGS.filter(s=>cats.has(s[2]));
   let fresh=pool.filter(s=>!played.has(s[0]+'|'+s[1]));
   if(fresh.length<10){pool.forEach(s=>played.delete(s[0]+'|'+s[1]));savePlayed();fresh=pool}
-  queue=shuffle(fresh);nextReady=null;
-  $('setup').classList.add('hide');$('game').classList.remove('hide');
-  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
-  loadRound();
+  beginGame(fresh);
 };
+function latest(){const m=new Map();hist.forEach(h=>m.set(h.k,h));return m}
+function missedKeys(){return [...latest().values()].filter(h=>h.w==='x').map(h=>h.k)}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let histShown=40;
+function renderHist(){
+  const na=$('na').value.trim()||'Player 1',nb=$('nb').value.trim()||'Player 2';
+  const wa=hist.filter(h=>h.w==='a').length,wb=hist.filter(h=>h.w==='b').length,n=hist.length;
+  $('hna').textContent=na;$('hnb').textContent=nb;$('hwa').textContent=wa;$('hwb').textContent=wb;
+  $('hpa').textContent=n?Math.round(wa/n*100)+'% of songs':'';$('hpb').textContent=n?Math.round(wb/n*100)+'% of songs':'';
+  $('hsum').textContent=n?n+' songs played, '+(n-wa-wb)+' that nobody got.':'No songs played yet. Your rounds will show up here.';
+  const rows=CATS.map(([c,l])=>{const hs=hist.filter(h=>h.c===c);return hs.length?[l,hs.filter(h=>h.w==='a').length,hs.filter(h=>h.w==='b').length,hs.filter(h=>h.w==='x').length]:null}).filter(Boolean);
+  $('hcats').innerHTML=rows.length?'<div class="crow"><span>Group</span><span>'+esc(na.slice(0,4))+'</span><span>'+esc(nb.slice(0,4))+'</span><span>None</span></div>'+rows.map(r=>'<div class="crow"><span>'+esc(r[0])+'</span><span>'+r[1]+'</span><span>'+r[2]+'</span><span>'+r[3]+'</span></div>').join(''):'<p class="sub" style="margin:0">Nothing yet.</p>';
+  const mk=missedKeys();
+  $('hmissN').textContent=mk.length?mk.length+' song'+(mk.length>1?'s':'')+' neither of you got. If one of you gets it later, it comes off this list.':'None yet.';
+  $('missBtn').classList.toggle('hide',!mk.length);
+  const list=hist.slice().reverse().slice(0,histShown);
+  $('hlist').innerHTML=list.length?list.map(h=>{const d=new Date(h.d);return '<div class="hr"><span class="dot '+(h.w==='x'?'':h.w)+'"></span><span><b>'+esc(h.t)+'</b><small>'+esc(h.a)+' · '+esc(h.y)+'</small></span><span class="w">'+(h.w==='x'?'Nobody':esc(h.w==='a'?na:nb))+'<br>'+(d.getMonth()+1)+'/'+d.getDate()+'</span></div>'}).join(''):'<p class="sub" style="margin:0">Nothing yet.</p>';
+  $('moreBtn').classList.toggle('hide',hist.length<=histShown);
+}
+let histFrom='setup';
+function openHist(from){histFrom=from;if(from==='game')stop();histShown=40;renderHist();show('hist')}
+$('histBtn').onclick=()=>openHist('setup');
+$('histBtn2').onclick=()=>openHist('game');
+$('histBack').onclick=()=>show(histFrom);
+$('moreBtn').onclick=()=>{histShown+=40;renderHist()};
+$('missBtn').onclick=()=>{const mk=new Set(missedKeys());const list=SONGS.filter(s=>mk.has(s[0]+'|'+s[1]));if(list.length)beginGame(list)};
+let clearT=null;
+$('clearBtn').onclick=e=>{const b=e.currentTarget;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to clear everything';clearT=setTimeout(()=>{b.classList.remove('arm');b.textContent='Clear history'},3000);return}
+  clearTimeout(clearT);b.classList.remove('arm');b.textContent='Clear history';hist=[];saveHist();renderHist()};
 $('play').onclick=()=>toggle(false);
 $('replay').onclick=()=>playClip(false);
 $('hear').onclick=()=>{if(mode!=='idle'&&clipEnd!==Infinity){clipEnd=Infinity}toggle(true)};
@@ -850,7 +922,7 @@ $('nobody').onclick=()=>score('x');
 $('undo').onclick=undo;
 $('revealBtn').onclick=()=>{stop();reveal()};
 $('next').onclick=()=>{stop();loadRound()};
-$('menu').onclick=$('menu2').onclick=()=>{stop();$('game').classList.add('hide');$('setup').classList.remove('hide');$('start').textContent='Restart with new songs';st={a:0,b:0,log:[]};rounds=0;$('last').textContent=''};
+$('menu').onclick=$('menu2').onclick=()=>{stop();show('setup');$('start').textContent='Start new game'};
 renderScore();
 }
 </script>
