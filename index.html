@@ -764,9 +764,9 @@ const SONGS=[
 ["He's a Pirate", "Klaus Badelt", "m", 2003, "Pirates of the Caribbean"],
 ["Despicable Me", "Pharrell Williams", "m", 2010, "Despicable Me"],
 ["You've Got a Friend in Me", "Randy Newman", "m", 1995, "Toy Story"],
-["A Whole New World", "Aladdin", "m", 1992, "Aladdin"],
-["Under the Sea", "The Little Mermaid", "m", 1989, "The Little Mermaid"],
-["I Just Can't Wait to Be King", "The Lion King", "m", 1994, "The Lion King"],
+["A Whole New World", "Lea Salonga", "m", 1992, "Aladdin"],
+["Under the Sea", "Samuel E. Wright", "m", 1989, "The Little Mermaid"],
+["I Just Can't Wait to Be King", "Jason Weaver", "m", 1994, "The Lion King"],
 ["I'll Make a Man Out of You", "Donny Osmond", "m", 1998, "Mulan"],
 ["I See the Light", "Mandy Moore", "m", 2010, "Tangled"],
 ["Let It Go", "Idina Menzel", "m", 2013, "Frozen"],
@@ -848,7 +848,7 @@ const SONGS=[
 ["Friend Like Me", "Robin Williams", "m", 1992, "Aladdin"],
 ["Hakuna Matata", "Nathan Lane", "m", 1994, "The Lion King"],
 ["Go the Distance", "Roger Bart", "m", 1997, "Hercules"],
-["Zero to Hero", "Hercules", "m", 1997, "Hercules"],
+["Zero to Hero", "Lillias White", "m", 1997, "Hercules"],
 ["Reflection", "Lea Salonga", "m", 1998, "Mulan"],
 ["Part of Your World", "Jodi Benson", "m", 1989, "The Little Mermaid"],
 ["Love Is an Open Door", "Kristen Bell", "m", 2013, "Frozen"],
@@ -883,32 +883,41 @@ chipRow($('lens'),LENS,k=>k===len,k=>len=k);
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const BAD=/karaoke|tribute|instrumental|cover|8-bit|lullaby|made famous/i;
-function pick(list,title,artist,get){
-  const nt=norm(title).split(' ')[0],na=norm(artist).split(' ')[0];
+function pick(list,title,artist,get,loose){
+  const nt=norm(title).split(' ')[0],ft=norm(title),na=norm(artist).split(' ')[0];
   const ok=list.map(get).filter(x=>x.url&&!BAD.test(x.a+' '+x.t+' '+x.c));
-  return ok.find(x=>norm(x.a).includes(na)&&norm(x.t).includes(nt))||ok.find(x=>norm(x.a).includes(na));
+  return ok.find(x=>norm(x.a).includes(na)&&norm(x.t).includes(nt))||ok.find(x=>norm(x.a).includes(na))||(loose?ok.find(x=>norm(x.t).startsWith(ft)||ft.startsWith(norm(x.t))&&norm(x.t).length>3):undefined);
 }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function deezerQ(q){
+  for(let i=0;i<3;i++){
+    const j=await jsonp('https://api.deezer.com/search?output=jsonp&limit=20&q='+encodeURIComponent(q));
+    if(j&&j.error){await sleep(1500*(i+1));continue}
+    return j.data||[];
+  }
+  throw new Error('busy');
+}
+const dzMap=x=>({url:x.preview,a:(x.artist||{}).name||'',t:x.title||'',c:(x.album||{}).title||'',art:(x.album||{}).cover_big||''});
 const SOURCES={
-  deezer:async(title,artist)=>{
-    const j=await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q='+encodeURIComponent(title+' '+artist));
-    return pick(j.data||[],title,artist,x=>({url:x.preview,a:(x.artist||{}).name||'',t:x.title||'',c:(x.album||{}).title||'',art:(x.album||{}).cover_big||''}));
+  deezer:async(title,artist,loose)=>{
+    let hit=pick(await deezerQ(title+' '+artist),title,artist,dzMap,loose);
+    if(!hit)hit=pick(await deezerQ(title),title,artist,dzMap,loose);
+    return hit;
   },
-  itunes:async(title,artist)=>{
+  itunes:async(title,artist,loose)=>{
     const j=await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=15&country=US&term='+encodeURIComponent(title+' '+artist));
-    return pick(j.results||[],title,artist,x=>({url:x.previewUrl,a:x.artistName||'',t:x.trackName||'',c:x.collectionName||'',art:(x.artworkUrl100||'').replace('100x100','400x400')}));
+    return pick(j.results||[],title,artist,x=>({url:x.previewUrl,a:x.artistName||'',t:x.trackName||'',c:x.collectionName||'',art:(x.artworkUrl100||'').replace('100x100','400x400')}),loose);
   }
 };
-let order=['deezer','itunes'];
 async function resolve(s){
-  const [title,artist]=s;let net=0;
-  for(const src of order.slice()){
+  const [title,artist]=s,loose=s[2]==='m'||s[2]==='c';let answered=false;
+  for(const src of ['deezer','itunes']){
     try{
-      const hit=await SOURCES[src](title,artist);
-      if(order[0]!==src)order=[src,...order.filter(o=>o!==src)];
+      const hit=await SOURCES[src](title,artist,loose);answered=true;
       if(hit)return {key:s[0]+'|'+s[1],cat:s[2],from:s[4]||'',title,artist:hit.a,year:s[3],url:hit.url,art:hit.art};
-    }catch(e){net++}
+    }catch(e){}
   }
-  throw new Error(net===order.length?'network':'no match');
+  throw new Error(answered?'no match':'network');
 }
 function jsonp(url){
   return new Promise((res,rej)=>{
@@ -1035,7 +1044,7 @@ function latest(){const m=new Map();hist.forEach(h=>m.set(h.k,h));return m}
 function missedKeys(){return [...latest().values()].filter(h=>h.w==='x').map(h=>h.k)}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let bad=new Set();
-try{bad=new Set(JSON.parse(localStorage.getItem('nts.bad')||'[]'))}catch(e){}
+try{bad=new Set(JSON.parse(localStorage.getItem('nts.bad2')||'[]'))}catch(e){}
 let checking=false;
 async function runCheck(){
   if(checking)return;checking=true;show('check');
@@ -1055,15 +1064,15 @@ async function runCheck(){
       try{await resolve(s);res.set(k,'ok');bad.delete(k)}
       catch(e){if(e.message==='network'){res.set(k,'net');netErr++}else{res.set(k,'bad');bad.add(k)}}
       done++;if(done%5===0||done===total)draw();
-      await new Promise(r=>setTimeout(r,250));
+      await sleep(450);
     }
   };
-  await Promise.all([worker(),worker(),worker()]);
-  try{localStorage.setItem('nts.bad',JSON.stringify([...bad]))}catch(e){}
+  await Promise.all([worker(),worker()]);
+  try{localStorage.setItem('nts.bad2',JSON.stringify([...bad]))}catch(e){}
   draw();checking=false;
 }
 $('checkBtn').onclick=runCheck;
-$('checkBack').onclick=()=>{checking=false;try{localStorage.setItem('nts.bad',JSON.stringify([...bad]))}catch(e){}show('setup')};
+$('checkBack').onclick=()=>{checking=false;try{localStorage.setItem('nts.bad2',JSON.stringify([...bad]))}catch(e){}show('setup')};
 let histShown=40;
 function renderHist(){
   const na=$('na').value.trim()||'Player 1',nb=$('nb').value.trim()||'Player 2';
