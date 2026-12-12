@@ -89,7 +89,16 @@ input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink
   </div>
   <button class="big" id="start">Start game</button>
   <button class="big alt" id="histBtn">History and stats</button>
+  <button class="link" id="checkBtn" style="display:block;margin:6px auto 0">Check which songs work</button>
   <p class="note">Song clips are 30-second previews from Deezer and Apple's public music search. You need internet for them to play.</p>
+</section>
+
+<section id="check" class="hide">
+  <div class="top"><button id="checkBack" class="link" style="padding-left:0">Back</button><span></span></div>
+  <h1>Song check</h1>
+  <p class="sub" id="ckStatus">Starting…</p>
+  <div class="card"><h2>By group</h2><div id="ckCats"></div></div>
+  <div class="card"><h2>Songs that can't be found</h2><p class="sub" style="margin-bottom:8px">These get skipped in the game, so seeing them here spoils nothing.</p><div id="ckBad"></div></div>
 </section>
 
 <section id="hist" class="hide">
@@ -927,7 +936,7 @@ function undo(){
   renderScore();
 }
 
-function show(id){['setup','game','hist'].forEach(x=>$(x).classList.toggle('hide',x!==id));window.scrollTo(0,0)}
+function show(id){['setup','game','hist','check'].forEach(x=>$(x).classList.toggle('hide',x!==id));window.scrollTo(0,0)}
 function beginGame(list){
   queue=shuffle(list);nextReady=null;st={a:0,b:0,log:[]};rounds=0;$('last').textContent='';
   show('game');
@@ -935,7 +944,7 @@ function beginGame(list){
   loadRound();
 }
 $('start').onclick=()=>{
-  const pool=SONGS.filter(s=>cats.has(s[2]));
+  const pool=SONGS.filter(s=>cats.has(s[2])&&!bad.has(s[0]+'|'+s[1]));
   let fresh=pool.filter(s=>!played.has(s[0]+'|'+s[1]));
   if(fresh.length<10){pool.forEach(s=>played.delete(s[0]+'|'+s[1]));savePlayed();fresh=pool}
   beginGame(fresh);
@@ -943,6 +952,36 @@ $('start').onclick=()=>{
 function latest(){const m=new Map();hist.forEach(h=>m.set(h.k,h));return m}
 function missedKeys(){return [...latest().values()].filter(h=>h.w==='x').map(h=>h.k)}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let bad=new Set();
+try{bad=new Set(JSON.parse(localStorage.getItem('nts.bad')||'[]'))}catch(e){}
+let checking=false;
+async function runCheck(){
+  if(checking)return;checking=true;show('check');
+  const res=new Map(),total=SONGS.length;let done=0,netErr=0;
+  const draw=()=>{
+    const ok=[...res.values()].filter(v=>v==='ok').length;
+    $('ckStatus').textContent=(done<total?'Checking '+done+' of '+total+'… keep this screen open. ':'Done. ')+ok+' of '+done+' songs work.'+(netErr?' '+netErr+' failed from connection errors, so run it again on better signal.':'');
+    $('ckCats').innerHTML='<div class="crow" style="grid-template-columns:minmax(0,1fr) 60px 60px"><span>Group</span><span>Work</span><span>Total</span></div>'+CATS.map(([c,l])=>{const g=SONGS.filter(x=>x[2]===c);const w=g.filter(x=>res.get(x[0]+'|'+x[1])==='ok').length;return '<div class="crow" style="grid-template-columns:minmax(0,1fr) 60px 60px"><span>'+esc(l)+'</span><span>'+w+'</span><span>'+g.length+'</span></div>'}).join('');
+    const b=SONGS.filter(x=>res.get(x[0]+'|'+x[1])==='bad');
+    $('ckBad').innerHTML=b.length?b.map(x=>'<div class="hr" style="grid-template-columns:minmax(0,1fr) auto"><span><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></span><span class="w">'+esc((CATS.find(c=>c[0]===x[2])||['',''])[1])+'</span></div>').join(''):'<p class="sub" style="margin:0">None so far.</p>';
+  };
+  draw();
+  let idx=0;
+  const worker=async()=>{
+    while(idx<total&&checking){
+      const s=SONGS[idx++],k=s[0]+'|'+s[1];
+      try{await resolve(s);res.set(k,'ok');bad.delete(k)}
+      catch(e){if(e.message==='network'){res.set(k,'net');netErr++}else{res.set(k,'bad');bad.add(k)}}
+      done++;if(done%5===0||done===total)draw();
+      await new Promise(r=>setTimeout(r,250));
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  try{localStorage.setItem('nts.bad',JSON.stringify([...bad]))}catch(e){}
+  draw();checking=false;
+}
+$('checkBtn').onclick=runCheck;
+$('checkBack').onclick=()=>{checking=false;try{localStorage.setItem('nts.bad',JSON.stringify([...bad]))}catch(e){}show('setup')};
 let histShown=40;
 function renderHist(){
   const na=$('na').value.trim()||'Player 1',nb=$('nb').value.trim()||'Player 2';
