@@ -91,7 +91,7 @@ input{width:100%;background:#2a2a34;border:2px solid transparent;color:var(--ink
   <button class="big" id="start">Start game</button>
   <button class="big alt" id="histBtn">History and stats</button>
   <button class="link" id="checkBtn" style="display:block;margin:6px auto 0">Check which songs work</button>
-  <p class="note" id="ver">Version: Dec 11, 7:21 PM</p>
+  <p class="note" id="ver">Version: Dec 11, 7:28 PM</p>
   <p class="note">Song clips are 30-second previews from Deezer and Apple's public music search. You need internet for them to play.</p>
 </section>
 
@@ -422,7 +422,7 @@ const SONGS=[
 ["Bad Habits", "Ed Sheeran", "q", 2021],
 ["Happier Than Ever", "Billie Eilish", "q", 2021],
 ["deja vu", "Olivia Rodrigo", "q", 2021],
-["Leave The Door Open", "Silk Sonic", "q", 2021],
+["Leave The Door Open", "Bruno Mars", "q", 2021],
 ["Cold Heart", "Elton John", "q", 2021],
 ["Ghost", "Justin Bieber", "q", 2022],
 ["Late Night Talking", "Harry Styles", "q", 2022],
@@ -470,7 +470,7 @@ const SONGS=[
 ["Under The Influence", "Chris Brown", "r", 2022],
 ["N95", "Kendrick Lamar", "r", 2022],
 ["Tomorrow 2", "GloRilla", "r", 2022],
-["F.N.F. (Let's Go)", "GloRilla", "r", 2022],
+["F.N.F. (Let's Go)", "Hitkidd", "r", 2022],
 ["Munch (Feelin' U)", "Ice Spice", "r", 2022],
 ["Boy's a liar Pt. 2", "PinkPantheress", "r", 2023],
 ["Rich Baby Daddy", "Drake", "r", 2023],
@@ -882,7 +882,7 @@ const chipRow=(el,items,isOn,onTap)=>{el.innerHTML='';items.forEach(([k,l])=>{co
 chipRow($('cats'),CATS,k=>cats.has(k),k=>{cats.has(k)?cats.delete(k):cats.add(k);if(!cats.size)cats.add(k)});
 chipRow($('lens'),LENS,k=>k===len,k=>len=k);
 
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const norm=s=>s.replace(/\$/g,'s').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const BAD=/karaoke|tribute|instrumental|cover|8-bit|lullaby|made famous/i;
 function pick(list,title,artist,get,loose){
   const nt=norm(title).split(' ')[0],ft=norm(title),na=norm(artist).split(' ')[0];
@@ -901,7 +901,9 @@ async function deezerQ(q){
 const dzMap=x=>({url:x.preview,a:(x.artist||{}).name||'',t:x.title||'',c:(x.album||{}).title||'',art:(x.album||{}).cover_big||''});
 const SOURCES={
   deezer:async(title,artist,loose)=>{
-    let hit=pick(await deezerQ(title+' '+artist),title,artist,dzMap,loose);
+    const r1=await deezerQ(title+' '+artist);
+    let hit=pick(r1,title,artist,dzMap,loose);
+    if(!hit){const ft=norm(title);hit=r1.map(dzMap).find(x=>x.url&&!BAD.test(x.a+' '+x.t+' '+x.c)&&norm(x.t).replace(/ (feat|with|ft) .*/,'')===ft)}
     if(!hit)hit=pick(await deezerQ(title),title,artist,dzMap,loose);
     return hit;
   },
